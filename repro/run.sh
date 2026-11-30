@@ -61,11 +61,14 @@ data)
   ;;
 train)
   run=$1 data=$2 steps=$3 policy=$4; shift 4
-  # full fine-tune; LR decay sized to the run (see docs/reproduce_embryo_lab.md)
+  # full fine-tune; LR decay sized to the run (see docs/reproduce_embryo_lab.md).
+  # Normalization stays at each policy's default: pi0.5 bins the state into its prompt
+  # over [-1, 1], which needs QUANTILES (MEAN_STD pushed 9-49% of values off the ends).
+  # Image augmentation on, as embryo_lab's rung 0 trained.
   in_docker "lerobot-train \
       --dataset.repo_id=local/$data --dataset.root=datasets/lerobot/$data \
+      --dataset.image_transforms.enable=true \
       --policy.type=$policy --policy.pretrained_path=lerobot/${policy}_base \
-      --policy.normalization_mapping='{\"ACTION\": \"MEAN_STD\", \"STATE\": \"MEAN_STD\", \"VISUAL\": \"IDENTITY\"}' \
       --policy.chunk_size=30 --policy.n_action_steps=30 \
       --policy.freeze_vision_encoder=false --policy.train_expert_only=false \
       --policy.gradient_checkpointing=true --policy.dtype=bfloat16 --policy.device=cuda \
@@ -74,11 +77,13 @@ train)
       --output_dir=outputs/$run --job_name=$run $*"
   ;;
 eval)
-  run=$1 data=$2 step=$3 moves=$4 n=$5
+  # extra flags pass through, e.g. --nominal-layout (rung 0's eval had no board shift or
+  # arm jitter); TAG names the report
+  run=$1 data=$2 step=$3 moves=$4 n=$5; shift 5
   in_docker "python examples/evaluate_policy.py \
       --checkpoint outputs/$run/checkpoints/$step/pretrained_model \
       --dataset-root datasets/lerobot/$data --only-moves $moves --moves $n --captures 0 \
-      --report outputs/$run/eval_${step}_n$n.json"
+      --report outputs/$run/eval_${step}_n$n${TAG:+_$TAG}.json $*"
   ;;
 *) echo "unknown stage: $stage"; exit 1 ;;
 esac

@@ -63,7 +63,7 @@ embryo_lab 학습 스크립트에는 π0.5 설정이 없어서 LeRobot으로 직
 lerobot-train \
     --dataset.repo_id=local/rung0 --dataset.root=datasets/lerobot/rung0 \
     --policy.type=pi05 --policy.pretrained_path=lerobot/pi05_base \
-    --policy.normalization_mapping='{"ACTION": "MEAN_STD", "STATE": "MEAN_STD", "VISUAL": "IDENTITY"}' \
+    --dataset.image_transforms.enable=true \
     --policy.chunk_size=30 --policy.n_action_steps=30 \
     --policy.freeze_vision_encoder=false --policy.train_expert_only=false \
     --policy.gradient_checkpointing=true --policy.dtype=bfloat16 --policy.device=cuda \
@@ -77,7 +77,8 @@ lerobot-train \
 - **전체 학습**(언어·비전까지): SmolVLA처럼 얼리면 칸을 못 찾았다는 기록이 있고, vla-chess도 π0.5 언어 모델 일부를 같이 학습했다
 - **chunk 30**: embryo_lab과 같은 3초 분량(10Hz × 30)
 - **학습률 감소를 스텝 수에 맞춤**: 기본값(30,000)이 더 길면 끝까지 학습률이 안 떨어진다. vla-chess는 마지막 쿨다운만으로 성공률이 최대 31%p 올랐다고 했고, embryo_lab도 같은 문제를 겪었다
-- **MEAN_STD 정규화**: π0.5 기본값(quantile)은 데이터셋에 q01/q99 통계가 있어야 해서, embryo_lab이 내보낸 데이터에서 안 될 수 있다
+- **정규화는 π0.5 기본값(quantile) 그대로**: π0.5는 관절 상태를 [-1, 1] 구간 256칸으로 나눠 프롬프트 글자로 넣는다. MEAN_STD로 바꾸면 관절마다 9~49%의 값이 구간 밖으로 나가 양 끝 칸에 몰린다. embryo_lab이 내보낸 stats.json에 q01/q99가 이미 있다
+- **이미지 증강 켬**: embryo_lab rung 0이 켜고 학습했다
 
 ## 평가
 
@@ -105,6 +106,8 @@ python examples/evaluate_policy.py --checkpoint outputs/r1_pi05/checkpoints/0120
 - 결과: 체크포인트별 성공 수, 평균 오차, 넘어뜨림·옆 기물 건드림 횟수
 
 ## 주의
+
+- **rung 0과 다른 점** (R1 결과를 16/16과 비교할 때): embryo_lab rung 0(2026-09-10)은 판 위치·팔 시작 자세가 고정이었고 카메라는 마스트 고정, 외형 무작위화는 기물 크기·색·조명뿐이었다. bd972d2의 `--randomize`는 판 ±10 mm 이동, 관절 ±0.1 rad 시작 자세, 판 재질·좌표 표기·테이블·광원 색까지 바꾼다. 카메라는 `--fixed-camera rig`로 고정했다. 평가는 기본(무작위 배치)과 `--nominal-layout`(rung 0 조건) 둘 다 기록한다. batch 32 × 12,000스텝은 약 17.7 epoch로, rung 0(batch 8, 4.44 epoch)의 4배다
 
 - 데이터 생성 옵션 중 `--randomize`는 추정이다. rung 실험 당시 옵션은 기록에 없다
 - 평가 16번은 오차가 크다. 최종 비교는 96번 이상으로

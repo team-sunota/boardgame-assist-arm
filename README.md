@@ -77,7 +77,7 @@ conda activate lerobot
 python teleop.py
 ```
 
-4. 끝낼 때: **follower를 손으로 받치고 `Ctrl+C`** (토크가 풀려 팔이 처짐) → 그다음 USB/전원 분리
+4. 끝낼 때: **follower를 손으로 받치고 `Ctrl+C` 한 번** → 1~2초 뒤 팔이 처지면 정상 종료 → 그다음 USB/전원 분리
    - 실행 중 USB를 먼저 뽑으면 follower가 힘을 준 채 굳어 있음 → 전원 어댑터를 뽑으면 풀림
 
 ### 포트
@@ -97,7 +97,9 @@ python teleop.py
 - **포트가 안 보임**: 허브의 USB-C 칸이 충전 전용일 수 있음 → USB-A 칸 사용 / 케이블이 충전 전용인지 확인
 - **Windows에서 장치 관리자 → 포트(COM & LPT)에 안 나옴**: WCH [CH343 드라이버](https://www.wch-ic.com/downloads/CH343SER_EXE.html) 설치
 - **카메라를 켠 텔레옵이 몇 분 뒤 멈춤** (`frame ... do not match configured`, `latest frame is too old`): Teams·Zoom 등 화상회의 앱이 같은 카메라를 쓰면서 해상도를 바꾼 것. 화상회의 앱 카메라를 다른 걸로 바꾸고, 손목 카메라는 `640x360` 으로 설정
-- **텔레옵이 멈추고 Ctrl+C도 안 먹음** (`Sender has been blocked ... waiting for space`): 오래 켜 둔 Rerun 창이 멈춘 것. Ctrl+C를 3번 누르면 강제 종료(follower가 힘을 준 채 남을 수 있으니 팔을 받치고 전원 어댑터를 잠깐 뽑기). 실행 사이사이 Rerun 창을 닫아 주기
+- **텔레옵이 1~2분 뒤 멈추고 Ctrl+C도 안 먹음** (`Sender has been blocked ... waiting for space`): Rerun 화면(`--display_data=true`)이 실시간 속도를 못 따라가서 LeRobot까지 멈춘 것. Ctrl+C를 3번 누르면 강제 종료(follower가 힘을 준 채 남을 수 있으니 팔을 받치고 전원 어댑터를 잠깐 뽑기). **평소엔 `--display_data` 없이 실행**하고, 카메라 화각 확인할 때만 1분 이내로 켜기. 끝나면 Rerun 창 닫기
+- **`Failed to enable torque ... 'gripper' (motor ID 6): Operation timed out`**: 그리퍼 모터 통신이 순간적으로 끊김. 다시 실행하면 대부분 해결. 반복되면 손목(5번)↔그리퍼(6번) 3핀 케이블을 다시 꽂고, 손목이 돌 때 케이블이 마운트에 끼이지 않게 여유 두기
+- **leader와 follower 손목 회전 각도가 다름**: 두 팔 모두 칼리브레이션 그림의 가운데 자세(**집게/트리거가 위**, leader 손잡이는 아래)로 맞춘 뒤 다시 칼리브레이션
 - **칼리브레이션 하라고 물어봄**: id 철자 확인. 그래도 물으면 **Enter = 기존 파일 사용**, `c` + Enter = 새로 칼리브레이션
 - **그리퍼/손목을 분해·재조립했다면**: follower만 다시 칼리브레이션 (`<follower 포트>` 는 `python teleop.py` 가 출력한 값)
 

@@ -43,10 +43,18 @@ def main() -> None:
         "--teleop.type=so101_leader", f"--teleop.port={leader}", "--teleop.id=my_so101_leader",
         *extra,
     ]
-    try:
-        sys.exit(subprocess.call(cmd))
-    except KeyboardInterrupt:
-        pass
+    sys.exit(run(cmd))
+
+
+def run(cmd: list[str]) -> int:
+    # Ctrl+C reaches the child too; wait for it to disable torque and close the cameras.
+    # (subprocess.call would SIGKILL it 0.25 s after Ctrl+C, leaving the follower stiff.)
+    p = subprocess.Popen(cmd)
+    while True:
+        try:
+            return p.wait()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

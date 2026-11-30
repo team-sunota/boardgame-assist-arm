@@ -51,8 +51,11 @@ check)
   ;;
 data)
   name=$1 n=$2 moves=$3
+  # --fixed-camera rig: at bd972d2 --randomize also moves the workspace camera (tripod, boom),
+  # which embryo_lab's rung 0 predates (EXPERIMENTS.md §4.3 vs §4.12), and the evaluator
+  # scores on the rig camera
   in_docker "python examples/collect_demonstrations.py --episodes $n --workers 8 --randomize \
-      --moves $moves --out datasets/$name \
+      --fixed-camera rig --moves $moves --out datasets/$name \
     && python examples/export_dataset.py --in datasets/$name \
       --repo-id local/$name --root datasets/lerobot/$name --stride 3"
   ;;

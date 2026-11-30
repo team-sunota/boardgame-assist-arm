@@ -96,6 +96,8 @@ python teleop.py
 
 - **포트가 안 보임**: 허브의 USB-C 칸이 충전 전용일 수 있음 → USB-A 칸 사용 / 케이블이 충전 전용인지 확인
 - **Windows에서 장치 관리자 → 포트(COM & LPT)에 안 나옴**: WCH [CH343 드라이버](https://www.wch-ic.com/downloads/CH343SER_EXE.html) 설치
+- **카메라를 켠 텔레옵이 몇 분 뒤 멈춤** (`frame ... do not match configured`, `latest frame is too old`): Teams·Zoom 등 화상회의 앱이 같은 카메라를 쓰면서 해상도를 바꾼 것. 화상회의 앱 카메라를 다른 걸로 바꾸고, 손목 카메라는 `640x360` 으로 설정
+- **텔레옵이 멈추고 Ctrl+C도 안 먹음** (`Sender has been blocked ... waiting for space`): 오래 켜 둔 Rerun 창이 멈춘 것. Ctrl+C를 3번 누르면 강제 종료(follower가 힘을 준 채 남을 수 있으니 팔을 받치고 전원 어댑터를 잠깐 뽑기). 실행 사이사이 Rerun 창을 닫아 주기
 - **칼리브레이션 하라고 물어봄**: id 철자 확인. 그래도 물으면 **Enter = 기존 파일 사용**, `c` + Enter = 새로 칼리브레이션
 - **그리퍼/손목을 분해·재조립했다면**: follower만 다시 칼리브레이션 (`<follower 포트>` 는 `python teleop.py` 가 출력한 값)
 

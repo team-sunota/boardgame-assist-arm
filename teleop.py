@@ -49,12 +49,20 @@ def main() -> None:
 def run(cmd: list[str]) -> int:
     # Ctrl+C reaches the child too; wait for it to disable torque and close the cameras.
     # (subprocess.call would SIGKILL it 0.25 s after Ctrl+C, leaving the follower stiff.)
+    # If it hangs (e.g. a stuck Rerun viewer): 3rd Ctrl+C terminates it, 4th kills it.
     p = subprocess.Popen(cmd)
+    presses = 0
     while True:
         try:
             return p.wait()
         except KeyboardInterrupt:
-            pass
+            presses += 1
+            if presses == 2:
+                print("\nStill shutting down. Ctrl+C again to force-quit (follower may stay stiff).")
+            elif presses == 3:
+                p.terminate()
+            elif presses > 3:
+                p.kill()
 
 
 if __name__ == "__main__":

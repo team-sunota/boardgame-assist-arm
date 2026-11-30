@@ -18,9 +18,11 @@
 
 ## 진행 상황
 
+앞으로의 계획은 [docs/roadmap.md](docs/roadmap.md) 참고.
+
 - [x] SO-101 조립, 모터 설정, 칼리브레이션
 - [x] Leader-Follower 텔레오퍼레이션
-- [ ] 카메라 장착 (상단 + 손목)
+- [ ] 카메라 장착 (손목 완료, 상단 남음)
 - [ ] 텔레오퍼레이션 데이터 수집
 - [ ] VLA 파인튜닝 (SFT)
 - [ ] Isaac Sim 환경 구축 및 RL
@@ -33,6 +35,7 @@
 setup.sh / setup.bat   # 최초 1회 환경 설치 (Mac·Linux / Windows)
 teleop.py              # 텔레오퍼레이션 실행 (포트 자동 탐색)
 calibration/           # 우리 로봇 한 쌍의 칼리브레이션 파일
+docs/roadmap.md        # 앞으로의 계획
 ```
 
 ---

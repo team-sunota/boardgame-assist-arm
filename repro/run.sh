@@ -17,7 +17,9 @@ EMBRYO=$WORK/embryo_lab_chess_so101
 HF_CACHE=${HF_CACHE:-$HOME/.cache/huggingface}
 
 in_docker() {
+  # as us, not root: files written to the mounts stay ours; passwd so the prompt has our name
   docker run --rm --gpus "device=$GPU" --shm-size=32g --ipc=host \
+    --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -e HOME=/tmp \
     -e MUJOCO_GL=egl -e HF_HOME=/hf \
     -v "$EMBRYO":/workspace -v "$HF_CACHE":/hf -w /workspace \
     "$IMAGE" bash -lc "$1"

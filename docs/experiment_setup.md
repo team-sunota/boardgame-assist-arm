@@ -32,9 +32,9 @@
 | 항목 | 내용 |
 |---|---|
 | 시뮬레이터 | MuJoCo 3.12 + [embryo_lab_chess_so101](https://github.com/qalby-tech/embryo_lab_chess_so101) (commit `bd972d2`) |
-| 학습 | LeRobot `lerobot-train` (embryo_lab의 `train_policy.py`가 감싸서 중간 평가까지) |
-| 모델 후보 | MolmoAct2 (5.6B, LoRA), SmolVLA (450M, **전체 학습**), π0.5 (vla-chess 레시피) |
-| GPU | embryo_lab 기준 RTX 5090 32GB. MolmoAct2 batch 8이 약 30GB |
+| 학습 | LeRobot `lerobot-train`, 평가는 embryo_lab 시뮬레이터(`evaluate_policy.py`) |
+| 모델 | **π0.5 우선**, 다음 π0 (둘 다 전체 학습). 비교 기준은 embryo_lab의 MolmoAct2 기록 |
+| GPU | A100 80GB 한 장 (LeRobot의 π0.5 전체 학습 예시가 80GB 한 장 기준) |
 | Isaac Sim | 이번 학기는 쓰지 않음 |
 
 ## 기존 프로젝트에서 배운 것

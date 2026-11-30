@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Stage runner for the embryo_lab reproduction on a Linux + NVIDIA Docker host.
+# See docs/reproduce_embryo_lab.md. One GPU by default (GPU=0); the server is shared.
+#
+#   repro/run.sh setup                       # clone embryo_lab, build images, check pi0.5 imports
+#   repro/run.sh check                       # preflight + scripted expert, 5 episodes
+#   repro/run.sh data  rung0 300 e2e4        # collect N episodes of these moves, export at 10 Hz
+#   repro/run.sh train r1_pi05 rung0 12000 pi05 [extra lerobot-train flags]
+#   repro/run.sh eval  r1_pi05 rung0 012000 e2e4 16
+set -euo pipefail
+
+WORK=${WORK:-$HOME/so101_repro}
+GPU=${GPU:-0}
+EMBRYO_REV=bd972d2f7db450813f50f451e8edacc108841737
+BASE_IMAGE=chess-train:cu128
+IMAGE=chess-train-pi:cu128
+EMBRYO=$WORK/embryo_lab_chess_so101
+HF_CACHE=${HF_CACHE:-$HOME/.cache/huggingface}
+
+in_docker() {
+  docker run --rm --gpus "device=$GPU" --shm-size=32g --ipc=host \
+    -e MUJOCO_GL=egl -e HF_HOME=/hf \
+    -v "$EMBRYO":/workspace -v "$HF_CACHE":/hf -w /workspace \
+    "$IMAGE" bash -lc "$1"
+}
+
+stage=${1:?stage: setup|check|data|train|eval}; shift || true
+mkdir -p "$WORK"
+
+case "$stage" in
+setup)
+  [ -d "$EMBRYO" ] || git clone https://github.com/qalby-tech/embryo_lab_chess_so101.git "$EMBRYO"
+  git -C "$EMBRYO" fetch -q origin && git -C "$EMBRYO" checkout -q "$EMBRYO_REV"
+  docker build -t "$BASE_IMAGE" -f "$EMBRYO/training/Dockerfile" "$EMBRYO"
+  # embryo_lab's image only carries MolmoAct2's extras; add pi0/pi0.5's
+  printf 'FROM %s\nRUN pip install --no-cache-dir -e "/opt/lerobot[pi]"\n' "$BASE_IMAGE" \
+    | docker build -t "$IMAGE" -
+  in_docker 'python -c "from lerobot.policies.pi05.modeling_pi05 import PI05Policy; from lerobot.policies.pi0.modeling_pi0 import PI0Policy; import transformers, lerobot; print(\"pi ok\", transformers.__version__)"'
+  ;;
+check)
+  in_docker 'training/preflight.sh; python examples/play_expert.py --episodes 5'
+  ;;
+data)
+  name=$1 n=$2 moves=$3
+  in_docker "python examples/collect_demonstrations.py --episodes $n --workers 8 --randomize \
+      --moves $moves --out datasets/$name \
+    && python examples/export_dataset.py --in datasets/$name \
+      --repo-id local/$name --root datasets/lerobot/$name --stride 3"
+  ;;
+train)
+  run=$1 data=$2 steps=$3 policy=$4; shift 4
+  # full fine-tune; LR decay sized to the run (see docs/reproduce_embryo_lab.md)
+  in_docker "lerobot-train \
+      --dataset.repo_id=local/$data --dataset.root=datasets/lerobot/$data \
+      --policy.type=$policy --policy.pretrained_path=lerobot/${policy}_base \
+      --policy.normalization_mapping='{\"ACTION\": \"MEAN_STD\", \"STATE\": \"MEAN_STD\", \"VISUAL\": \"IDENTITY\"}' \
+      --policy.chunk_size=30 --policy.n_action_steps=30 \
+      --policy.freeze_vision_encoder=false --policy.train_expert_only=false \
+      --policy.gradient_checkpointing=true --policy.dtype=bfloat16 --policy.device=cuda \
+      --policy.scheduler_decay_steps=$steps --policy.push_to_hub=false \
+      --batch_size=${BATCH:-32} --steps=$steps --save_freq=${SAVE:-3000} \
+      --output_dir=outputs/$run --job_name=$run $*"
+  ;;
+eval)
+  run=$1 data=$2 step=$3 moves=$4 n=$5
+  in_docker "python examples/evaluate_policy.py \
+      --checkpoint outputs/$run/checkpoints/$step/pretrained_model \
+      --dataset-root datasets/lerobot/$data --only-moves $moves --moves $n --captures 0 \
+      --report outputs/$run/eval_${step}_n$n.json"
+  ;;
+*) echo "unknown stage: $stage"; exit 1 ;;
+esac

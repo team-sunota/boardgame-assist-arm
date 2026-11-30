@@ -36,6 +36,8 @@ setup.sh / setup.bat   # 최초 1회 환경 설치 (Mac·Linux / Windows)
 teleop.py              # 텔레오퍼레이션 실행 (포트 자동 탐색)
 calibration/           # 우리 로봇 한 쌍의 칼리브레이션 파일
 docs/roadmap.md        # 앞으로의 계획
+docs/experiment_setup.md     # 데이터 규칙, 공개 데이터, 실험 환경
+docs/reproduce_embryo_lab.md # embryo_lab 학습 재현 계획
 ```
 
 ---

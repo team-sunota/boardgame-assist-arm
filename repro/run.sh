@@ -12,7 +12,6 @@ set -euo pipefail
 WORK=${WORK:-$HOME/so101_repro}
 GPU=${GPU:-0}
 EMBRYO_REV=bd972d2f7db450813f50f451e8edacc108841737
-BASE_IMAGE=chess-train:cu128
 IMAGE=chess-train-pi:cu128
 EMBRYO=$WORK/embryo_lab_chess_so101
 HF_CACHE=${HF_CACHE:-$HOME/.cache/huggingface}
@@ -31,11 +30,21 @@ case "$stage" in
 setup)
   [ -d "$EMBRYO" ] || git clone https://github.com/qalby-tech/embryo_lab_chess_so101.git "$EMBRYO"
   git -C "$EMBRYO" fetch -q origin && git -C "$EMBRYO" checkout -q "$EMBRYO_REV"
-  docker build -t "$BASE_IMAGE" -f "$EMBRYO/training/Dockerfile" "$EMBRYO"
-  # embryo_lab's image only carries MolmoAct2's extras; add pi0/pi0.5's
-  printf 'FROM %s\nRUN pip install --no-cache-dir -e "/opt/lerobot[pi]"\n' "$BASE_IMAGE" \
-    | docker build -t "$IMAGE" -
-  in_docker 'python -c "from lerobot.policies.pi05.modeling_pi05 import PI05Policy; from lerobot.policies.pi0.modeling_pi0 import PI0Policy; import transformers, lerobot; print(\"pi ok\", transformers.__version__)"'
+  # The shared daemon's default builder fails every RUN ("stat .../buildkit/
+  # containerd-overlayfs/cachemounts: no such file"), so build with our own one.
+  docker buildx inspect so101-builder >/dev/null 2>&1 \
+    || docker buildx create --name so101-builder --driver docker-container
+  docker buildx build --builder so101-builder --load -t "$IMAGE" "$(dirname "$0")"
+  docker buildx prune --builder so101-builder -af   # /home is nearly full; --load already copied it
+  in_docker 'python -c "
+import torch, torchcodec, transformers, mujoco
+from lerobot.policies.pi05.modeling_pi05 import PI05Policy
+from lerobot.policies.pi0.modeling_pi0 import PI0Policy
+assert torch.cuda.is_available(), \"torch cannot see the GPU\"
+r = mujoco.Renderer(mujoco.MjModel.from_xml_string(\"<mujoco/>\")); r.close()
+from OpenGL import GL
+print(\"pi ok\", torch.__version__, transformers.__version__, GL.glGetString(GL.GL_RENDERER).decode())
+"'
   ;;
 check)
   in_docker 'training/preflight.sh; python examples/play_expert.py --episodes 5'

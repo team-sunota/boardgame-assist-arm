@@ -5,9 +5,10 @@
     BY_MOVE=1 python repro/summarize_eval.py ...    # also one row per move (multi-move runs)
 
 Merges the episodes of every report given (seed shards of one evaluation) and prints
-| label | successes/N | median error mm | toppled | neighbour knocked | right piece picked |
-Right piece is the language check: with several moves, picking the piece the instruction
-names is what shows the policy read it.
+| label | successes/N | median error mm | toppled | neighbour knocked | picked right/none/other |
+"picked" is embryo_lab's most-displaced piece (env.py), so its right_piece flag also fails when
+nothing moved or a neighbour moved further. Split it: right = the named piece, none = nothing
+moved, other = another piece moved most (the candidate language failure).
 """
 import json
 import os
@@ -21,8 +22,10 @@ def row(label: str, rs: list[dict]) -> str:
     err = statistics.median(r["placement_error"] for r in rs) * 1000
     toppled = sum(not r["upright"] for r in rs)
     knocked = sum(bool(r["disturbed"]) for r in rs)
-    right = sum(bool(r["right_piece"]) for r in rs)
-    return f"| {label} | {ok}/{len(rs)} | {err:.1f} | {toppled} | {knocked} | {right}/{len(rs)} |"
+    right = sum(r["picked"] == r["task"]["from_square"] for r in rs)
+    none = sum(r["picked"] is None for r in rs)
+    return (f"| {label} | {ok}/{len(rs)} | {err:.1f} | {toppled} | {knocked} "
+            f"| {right}/{none}/{len(rs) - right - none} |")
 
 
 def rows(label: str, paths: list[str]) -> list[str]:

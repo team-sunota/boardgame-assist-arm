@@ -4,8 +4,8 @@
     python repro/audit_dataset.py Kripi/so101-chess-king-moves-real   # Hub repo (data + meta only)
 
 Reads the parquet tables only (no video): episode counts and lengths, task strings,
-action/state ranges, the starting pose, and how far each action is from the next
-state. Prints PASS/WARN per check; exits 1 if any check FAILs.
+action/state ranges, the starting pose, how far each action is from the next
+state, and whether each episode's video span matches its frame count. Prints PASS/WARN per check; exits 1 if any check FAILs.
 """
 import json
 import re
@@ -25,6 +25,19 @@ def load(src: str) -> Path:
     from huggingface_hub import snapshot_download
 
     return Path(snapshot_download(src, repo_type="dataset", allow_patterns=["meta/*", "meta/**", "data/**"]))
+
+
+def video_mismatch(root: Path, info: dict) -> list[int]:
+    """Episodes whose video span differs from their frame count. LeRobot's streaming
+    encoder drops a frame when its queue stays full (video_utils.feed_frame), so the
+    mp4 comes out short; training decodes from_timestamp + t/fps without a bound, so
+    later images shift early and the tail reads the next episode's frames."""
+    eps = pd.concat([pd.read_parquet(f) for f in sorted((root / "meta/episodes").rglob("*.parquet"))], ignore_index=True)
+    bad = set()
+    for key in [k for k, f in info["features"].items() if f["dtype"] == "video"]:
+        span = (eps[f"videos/{key}/to_timestamp"] - eps[f"videos/{key}/from_timestamp"]) * info["fps"]
+        bad |= set(eps.loc[(span - eps["length"]).abs() > 0.5, "episode_index"].astype(int))
+    return sorted(bad)
 
 
 def main(src: str) -> int:
@@ -84,6 +97,13 @@ def main(src: str) -> int:
     gap_next = np.abs(a - np.stack(nxt.to_numpy())).mean(0)
     gap_now = np.abs(act - state).mean(0)
     report("PASS", f"|action-state| {np.round(gap_now.astype(float), 2).tolist()} vs |action-next state| {np.round(gap_next.astype(float), 2).tolist()}")
+
+    # video span vs frames
+    if any(f["dtype"] == "video" for f in info["features"].values()):
+        bad_video = video_mismatch(root, info)
+        report("FAIL" if bad_video else "PASS",
+               f"video span != frame count in {len(bad_video)} episodes: {bad_video[:20]}" if bad_video
+               else "video span = frame count in every episode")
 
     # per-episode outcomes, if the dataset ships them (Kripi does)
     outcomes = root / "meta/outcomes.json"

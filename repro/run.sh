@@ -6,6 +6,7 @@
 #   repro/run.sh check                       # preflight + scripted expert, 5 episodes
 #   repro/run.sh data  rung0 300 e2e4        # collect N episodes of these moves, export at 10 Hz
 #   repro/run.sh collect r4 5000 -           # collect only (random moves); then: repro/run.sh export r4
+#   COLLECT=/repro/collect_balanced.py SEED=1000000 repro/run.sh collect r4b 2500 -   # piece-balanced, no king
 #   repro/run.sh train r1_pi05 rung0 12000 pi05 [extra lerobot-train flags]
 #   repro/run.sh eval  r1_pi05 rung0 012000 e2e4 16
 set -euo pipefail
@@ -16,13 +17,14 @@ EMBRYO_REV=bd972d2f7db450813f50f451e8edacc108841737
 IMAGE=chess-train-pi:cu128
 EMBRYO=$WORK/embryo_lab_chess_so101
 HF_CACHE=${HF_CACHE:-$HOME/.cache/huggingface}
+REPRO=$(cd "$(dirname "$0")" && pwd)   # this folder, mounted at /repro
 
 in_docker() {
   # as us, not root: files written to the mounts stay ours; passwd so the prompt has our name
   docker run --rm --gpus "device=$GPU" --shm-size=32g --ipc=host \
     --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -e HOME=/tmp \
     -e MUJOCO_GL=egl -e HF_HOME=/hf \
-    -v "$EMBRYO":/workspace -v "$HF_CACHE":/hf -w /workspace \
+    -v "$EMBRYO":/workspace -v "$HF_CACHE":/hf -v "$REPRO":/repro:ro -w /workspace \
     "$IMAGE" bash -lc "$1"
 }
 
@@ -62,8 +64,10 @@ collect)
   # --fixed-camera rig: at bd972d2 --randomize also moves the workspace camera (tripod, boom),
   # which embryo_lab's rung 0 predates (EXPERIMENTS.md §4.3 vs §4.12), and the evaluator
   # scores on the rig camera
-  in_docker "python examples/collect_demonstrations.py --episodes $n --workers ${WORKERS:-8} --randomize \
-      --fixed-camera rig ${moves:+--moves $moves} --out datasets/$name"
+  # COLLECT swaps the collector (e.g. /repro/collect_balanced.py); SEED keeps a second
+  # collection's random streams apart from the first
+  in_docker "python ${COLLECT:-examples/collect_demonstrations.py} --episodes $n --workers ${WORKERS:-8} --randomize \
+      --fixed-camera rig ${moves:+--moves $moves} ${SEED:+--seed $SEED} --out datasets/$name"
   ;;
 export)
   name=$1

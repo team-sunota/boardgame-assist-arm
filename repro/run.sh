@@ -5,6 +5,7 @@
 #   repro/run.sh setup                       # clone embryo_lab, build images, check pi0.5 imports
 #   repro/run.sh check                       # preflight + scripted expert, 5 episodes
 #   repro/run.sh data  rung0 300 e2e4        # collect N episodes of these moves, export at 10 Hz
+#   repro/run.sh collect r4 5000 -           # collect only (random moves); then: repro/run.sh export r4
 #   repro/run.sh train r1_pi05 rung0 12000 pi05 [extra lerobot-train flags]
 #   repro/run.sh eval  r1_pi05 rung0 012000 e2e4 16
 set -euo pipefail
@@ -25,7 +26,7 @@ in_docker() {
     "$IMAGE" bash -lc "$1"
 }
 
-stage=${1:?stage: setup|check|data|train|eval}; shift || true
+stage=${1:?stage: setup|check|data|collect|export|train|eval}; shift || true
 mkdir -p "$WORK"
 
 case "$stage" in
@@ -52,13 +53,21 @@ check)
   in_docker 'training/preflight.sh; python examples/play_expert.py --episodes 5'
   ;;
 data)
+  # MOVES "-" draws a random executable move each episode instead of a fixed repertoire
+  bash "$0" collect "$@" && bash "$0" export "$1"
+  ;;
+collect)
   name=$1 n=$2 moves=$3
+  [ "$moves" = - ] && moves=""
   # --fixed-camera rig: at bd972d2 --randomize also moves the workspace camera (tripod, boom),
   # which embryo_lab's rung 0 predates (EXPERIMENTS.md §4.3 vs §4.12), and the evaluator
   # scores on the rig camera
-  in_docker "python examples/collect_demonstrations.py --episodes $n --workers 8 --randomize \
-      --fixed-camera rig --moves $moves --out datasets/$name \
-    && python examples/export_dataset.py --in datasets/$name \
+  in_docker "python examples/collect_demonstrations.py --episodes $n --workers ${WORKERS:-8} --randomize \
+      --fixed-camera rig ${moves:+--moves $moves} --out datasets/$name"
+  ;;
+export)
+  name=$1
+  in_docker "python examples/export_dataset.py --in datasets/$name \
       --repo-id local/$name --root datasets/lerobot/$name --stride 3"
   ;;
 train)

@@ -9,6 +9,7 @@
 #   COLLECT=/repro/collect_balanced.py SEED=1000000 repro/run.sh collect r4b 2500 -   # piece-balanced, no king
 #   repro/run.sh train r1_pi05 rung0 12000 pi05 [extra lerobot-train flags]
 #   repro/run.sh eval  r1_pi05 rung0 012000 e2e4 16
+#   repro/run.sh dagger r4_pi05 070000 r4c r4d_1 200     # then KEEP_FAILURES=1 repro/run.sh export r4d_1
 set -euo pipefail
 
 WORK=${WORK:-$HOME/so101_repro}
@@ -28,7 +29,7 @@ in_docker() {
     "$IMAGE" bash -lc "$1"
 }
 
-stage=${1:?stage: setup|check|data|collect|export|train|eval}; shift || true
+stage=${1:?stage: setup|check|data|collect|export|train|eval|dagger}; shift || true
 mkdir -p "$WORK"
 
 case "$stage" in
@@ -70,9 +71,16 @@ collect)
       --fixed-camera rig ${moves:+--moves $moves} ${SEED:+--seed $SEED} --out datasets/$name"
   ;;
 export)
+  # KEEP_FAILURES=1 for DAgger rounds: every frame carries the planner's label, failed episode or not
   name=$1
   in_docker "python examples/export_dataset.py --in datasets/$name \
-      --repo-id local/$name --root datasets/lerobot/$name --stride 3"
+      --repo-id local/$name --root datasets/lerobot/$name --stride 3 ${KEEP_FAILURES:+--keep-failures}"
+  ;;
+dagger)
+  # one DAgger round (collect_dagger.py): the policy drives, the planner labels every step
+  run=$1 step=$2 data=$3 name=$4 n=$5; shift 5
+  in_docker "python /repro/collect_dagger.py --checkpoint outputs/$run/checkpoints/$step/pretrained_model \
+      --dataset-root datasets/lerobot/$data --episodes $n --out datasets/$name $*"
   ;;
 train)
   run=$1 data=$2 steps=$3 policy=$4; shift 4

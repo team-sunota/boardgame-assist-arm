@@ -7,6 +7,8 @@ set -uo pipefail
 cd ~/so101_repro
 R=boardgame-assist-arm/repro/run.sh; S=boardgame-assist-arm/repro/summarize_eval.py
 RUN=r4_pi05; O=embryo_lab_chess_so101/outputs/$RUN; R3MOVES=e2e4,g2g3,a7a6,d7d5
+# move lists live outside $O: lerobot train refuses an existing output dir (try 1 crashed on this)
+M=embryo_lab_chess_so101/outputs/r4_eval_moves.json
 STEPS="010000 020000 030000 040000 050000 060000 070000"; export GPU=3
 until grep -q "== r4c done" logs/r4c_build.log; do grep -qE "build failed|audit FAIL, stop" logs/r4c_build.log && { echo "r4c failed"; exit 1; }; sleep 60; done
 grep -q FAIL logs/r4c_audit.log && { echo "r4c audit FAIL"; exit 1; }
@@ -17,10 +19,9 @@ if [ "$used" -gt 1000 ]; then
   [ -n "$GPU" ] || { echo "no free GPU"; exit 1; }; export GPU
 fi
 echo "== GPU $GPU"
-mkdir -p $O
-docker run --rm --user $(id -u):$(id -g) -v $PWD:/w -w /w chess-train-pi:cu128 \
-  python boardgame-assist-arm/repro/pick_eval_moves.py embryo_lab_chess_so101/datasets $O/eval_moves.json || exit 1
-ml() { python3 -c "import json,sys;print(','.join(json.load(open('$O/eval_moves.json'))['$1'][$2:$3]))"; }
+[ -f $M ] || docker run --rm --user $(id -u):$(id -g) -v $PWD:/w -w /w chess-train-pi:cu128 \
+  python boardgame-assist-arm/repro/pick_eval_moves.py embryo_lab_chess_so101/datasets $M || exit 1
+ml() { python3 -c "import json,sys;print(','.join(json.load(open('$M'))['$1'][$2:$3]))"; }
 
 echo "== train $(date)"
 (BATCH=8 SAVE=10000 /usr/bin/time -f "train wall %e s" bash $R train $RUN r4c 70000 pi05 > logs/$RUN.log 2>&1) &

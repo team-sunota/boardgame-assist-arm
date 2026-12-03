@@ -21,7 +21,7 @@ REPRO=$(cd "$(dirname "$0")" && pwd)   # this folder, mounted at /repro
 
 in_docker() {
   # as us, not root: files written to the mounts stay ours; passwd so the prompt has our name
-  docker run --rm --gpus "device=$GPU" --shm-size=32g --ipc=host \
+  docker run --rm --gpus "\"device=$GPU\"" --shm-size=32g --ipc=host \
     --user "$(id -u):$(id -g)" -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro -e HOME=/tmp \
     -e MUJOCO_GL=egl -e HF_HOME=/hf \
     -v "$EMBRYO":/workspace -v "$HF_CACHE":/hf -v "$REPRO":/repro:ro -w /workspace \
@@ -80,7 +80,12 @@ train)
   # Normalization stays at each policy's default: pi0.5 bins the state into its prompt
   # over [-1, 1], which needs QUANTILES (MEAN_STD pushed 9-49% of values off the ends).
   # Image augmentation on, as embryo_lab's rung 0 trained.
-  in_docker "lerobot-train \
+  # NPROC=2 GPU=3,4: data-parallel on 2 GPUs; BATCH is per GPU, so BATCH=4 keeps 8 per step.
+  # dp_replicate (plain DDP, no sharding) keeps checkpoints as one safetensors file for eval.
+  launch=lerobot-train
+  [ "${NPROC:-1}" -gt 1 ] && launch="torchrun --nproc-per-node=$NPROC \$(which lerobot-train) \
+      --parallelism.dp_replicate=$NPROC --parallelism.dp_shard=1"
+  in_docker "$launch \
       --dataset.repo_id=local/$data --dataset.root=datasets/lerobot/$data \
       --dataset.image_transforms.enable=true \
       --policy.type=$policy --policy.pretrained_path=lerobot/${policy}_base \
